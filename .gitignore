@@ -1,0 +1,28 @@
+# ===== 业务数据：贴标/箱唛/面单等真实 PDF，不入库 =====
+/1/
+/2/
+/3/
+/4/
+/12-14/
+*.pdf
+
+# ===== 运行期产生的数据（回收站、改名日志、配置、备份） =====
+/.recycle/
+/.rename-backup/
+*.log
+
+# ===== 系统/编辑器/临时文件 =====
+/.workbuddy/
+/.git/
+/node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.temp
+*.swp
+_*_backup*
+*.bak
+
+# ===== 本地运行时自带的 node（如放入便携版） =====
+/_panel/runtime/

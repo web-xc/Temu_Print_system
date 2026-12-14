@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>贴标自提 · 文件管理面板</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css?v=11">
+<link rel="stylesheet" href="/naming.css?v=4">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" data-icon="box"></div>
+      <div class="brand-text">
+        <h1>贴标自提 · 文件管理面板</h1>
+        <p id="rootPath">正在读取本地目录…</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="live-badge" id="liveBadge" title="本地文件变化会自动同步到页面">
+        <span class="live-dot"></span><span id="liveText">连接中…</span>
+      </div>
+      <span class="auto-badge" id="autoNameBadge">自动命名已开启</span>
+      <button class="icon-btn stats-toggle-btn" id="btnStatsToggle" data-icon="chart" title="显示统计与状态栏" aria-pressed="false"></button>
+      <button class="btn btn-ghost" id="btnSync" data-icon="refresh">立即同步</button>
+      <button class="btn btn-ghost" id="btnNaming" data-icon="chart">箱唛自动命名</button>
+      <button class="btn btn-ghost" id="btnRecycle" data-icon="trash">回收站</button>
+      <button class="btn btn-ghost" id="btnHelp" data-icon="help">使用说明</button>
+      <button class="btn btn-primary" id="btnUpload" data-icon="upload">上传文件</button>
+      <input type="file" id="fileInput" multiple hidden>
+    </div>
+  </header>
+
+  <section class="stats" id="stats" hidden></section>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="side-section">
+        <div class="side-title">目录导航</div>
+        <div id="folderTree" class="folder-tree"></div>
+      </div>
+      <div class="side-section">
+        <div class="side-title">文件类型</div>
+        <div id="kindFilter" class="kind-filter"></div>
+      </div>
+      <div class="side-tip">
+        <div class="tip-icon" data-icon="info"></div>
+        <div>
+          <strong>自动同步已开启</strong>
+          <p>在资源管理器中往此目录拖入文件、改名或删除，页面会在 3 秒内自动更新，无需手动刷新。</p>
+        </div>
+      </div>
+    </aside>
+
+    <section class="content">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div id="selectionBar" class="selection-bar" hidden>
+            <span id="selectionCount"></span>
+            <button class="btn btn-xs btn-danger-soft" id="btnBatchDelete">删除所选</button>
+            <button class="btn btn-xs btn-ghost" id="btnClearSelection">取消</button>
+          </div>
+        </div>
+        <div class="toolbar-center">
+          <div class="search-box" id="searchBox">
+            <span class="search-resize left" data-search-resize="left" title="拖动调整搜索框宽度"></span>
+            <span data-icon="search"></span>
+            <input id="searchInput" type="search" placeholder="搜索文件名、目录，或 SKU 编号（如 561365446875）" autocomplete="off">
+            <button id="clearSearch" class="clear-btn" title="清空" hidden>×</button>
+            <span class="search-resize right" data-search-resize="right" title="拖动调整搜索框宽度"></span>
+          </div>
+        </div>
+        <div class="toolbar-right">
+          <select id="sortSelect" class="select" title="排序方式">
+            <option value="name">按名称</option>
+            <option value="mtime">按修改时间</option>
+            <option value="size">按大小</option>
+            <option value="folder">按目录</option>
+            <option value="kind">按类型</option>
+          </select>
+          <button class="icon-btn" id="btnSortDir" title="切换升序 / 降序" data-icon="sort"></button>
+          <div class="cols-wrap">
+            <button class="icon-btn" id="btnCols" title="选择显示的列" data-icon="columns"></button>
+            <div class="cols-menu" id="colsMenu" hidden></div>
+          </div>
+          <div class="view-switch">
+            <button class="icon-btn active" id="btnListView" title="列表视图" data-icon="list"></button>
+            <button class="icon-btn" id="btnGridView" title="卡片视图" data-icon="grid"></button>
+          </div>
+          <button class="btn btn-ghost" id="btnNewFolder" data-icon="plus">新建文件夹</button>
+          <button class="btn btn-ghost folder-only" id="btnRenameFolder" data-icon="edit" hidden>重命名目录</button>
+          <button class="btn btn-ghost btn-danger-soft folder-only" id="btnDeleteFolder" data-icon="trash" hidden>删除目录</button>
+        </div>
+      </div>
+
+      <div class="list-head" id="listHead"></div>
+      <div class="file-area" id="fileArea">
+        <div id="fileList" class="file-list list-view"></div>
+        <div id="emptyState" class="empty-state" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar" id="statusbar" hidden>
+    <span id="statusLeft">准备就绪</span>
+    <span id="statusRight">本地运行 · 数据不出本机</span>
+  </footer>
+</div>
+
+<!-- 拖拽上传遮罩 -->
+<div id="dropOverlay" class="drop-overlay" hidden>
+  <div class="drop-card">
+    <div class="drop-icon" data-icon="upload"></div>
+    <h2>松开即可上传到「<span id="dropTarget">当前目录</span>」</h2>
+    <p>支持一次拖入多个文件</p>
+  </div>
+</div>
+
+<!-- 文件预览 -->
+<div id="previewMask" class="mask" hidden></div>
+<div id="preview" class="preview" hidden>
+  <div class="preview-head">
+    <div class="preview-title">
+      <span class="file-badge" id="previewBadge">PDF</span>
+      <div>
+        <h3 id="previewName"></h3>
+        <p id="previewPath"></p>
+      </div>
+    </div>
+    <div class="preview-actions">
+      <button class="icon-btn" id="btnPrevFile" title="上一个 (←)" data-icon="left"></button>
+      <button class="icon-btn" id="btnNextFile" title="下一个 (→)" data-icon="right"></button>
+      <button class="icon-btn" id="btnPreviewRename" title="重命名" data-icon="edit"></button>
+      <button class="icon-btn" id="btnPreviewReveal" title="在资源管理器中显示" data-icon="external"></button>
+      <button class="icon-btn" id="btnPreviewDownload" title="下载" data-icon="download"></button>
+      <button class="icon-btn" id="btnPreviewOpen" title="在新标签页打开" data-icon="external"></button>
+      <button class="icon-btn" id="btnPreviewClose" title="关闭 (Esc)" data-icon="close"></button>
+    </div>
+  </div>
+  <div class="preview-body" id="previewBody"></div>
+  <div class="preview-foot" id="previewFoot"></div>
+</div>
+
+<!-- 回收站 -->
+<div id="recycleMask" class="mask" hidden></div>
+<div id="recyclePanel" class="recycle-panel" hidden>
+  <div class="panel-head">
+    <div><h3>回收站</h3><p>删除的文件会暂存在此，可随时恢复</p></div>
+    <button class="icon-btn" id="btnRecycleClose" data-icon="close"></button>
+  </div>
+  <div class="panel-body" id="recycleList"></div>
+  <div class="panel-foot">
+    <button class="btn btn-ghost" id="btnRecycleRefresh" data-icon="refresh">刷新</button>
+    <button class="btn btn-danger-soft" id="btnPurgeAll">清空回收站</button>
+  </div>
+</div>
+
+<!-- 箱唛自动命名 -->
+<div id="namingMask" class="mask" hidden></div>
+<div id="namingPanel" class="naming-panel" hidden>
+  <div class="panel-head">
+    <div>
+      <h3>箱唛自动命名</h3>
+      <p>从 PDF 内文自动提取每页「件数」和「快递公司」，按规则生成文件名。快递公司按内文结构定位，不依赖固定名单，未收录的公司也会自动识别；识别不出来时默认保留原名，不会写成「未知快递」。新箱唛放进目录时会自动改名；每次改动只写入一个变更日志文件，不复制原文件，可在「变更记录」里查看与撤销。点击文件名即可直接预览。</p>
+    </div>
+    <button class="icon-btn" id="btnNamingClose" data-icon="close"></button>
+  </div>
+  <div class="naming-tabs">
+    <button class="ntab active" data-ntab="scan">扫描与改名</button>
+    <button class="ntab" data-ntab="rule">命名规则</button>
+    <button class="ntab" data-ntab="log">变更记录 <span class="ntab-badge" id="logCount">0</span></button>
+  </div>
+  <div class="naming-body">
+    <div id="ntabScan" class="ntab-pane">
+      <div class="naming-summary" id="namingSummary"></div>
+      <div class="naming-tools">
+        <label><input type="checkbox" id="namingShowSkip"> 显示非箱唛文件</label>
+        <div class="spacer"></div>
+        <button class="btn btn-xs btn-ghost" id="btnNamingRescan" data-icon="refresh">重新扫描</button>
+        <button class="btn btn-xs btn-ghost" id="btnNamingSelectAll">全选待改名</button>
+      </div>
+      <div class="naming-table-wrap"><table class="naming-table" id="namingTable"></table></div>
+    </div>
+    <div id="ntabRule" class="ntab-pane" hidden>
+      <div class="rule-form">
+        <div class="rule-row">
+          <label class="field-label" for="ruleTemplate">文件名模板</label>
+          <input type="text" id="ruleTemplate" placeholder="{counts} 箱唛 {carrier}.pdf">
+        </div>
+        <div class="rule-hint">
+          可用变量：<code>{counts}</code> 各页件数（含末尾单位，如 50+40+30包） · <code>{countsRaw}</code> 不带单位的件数串 · <code>{unit}</code> 单位本身 · <code>{total}</code> 总件数 · <code>{pages}</code> 页数/包数 ·
+          <code>{carrier}</code> 快递公司简称 · <code>{carrierRaw}</code> PDF 内文里的快递原文 · <code>{product}</code> 商品目录名 · <code>{sku}</code> 货号 · <code>{date}</code> 面单日期。
+          单位只加在整串数字末尾一次（50包 / 50+30包 / 50+40+30包），不写 <code>.pdf</code> 会自动补上。
+        </div>
+        <div class="rule-grid">
+          <div><label for="ruleSort">件数顺序</label><select id="ruleSort"><option value="page">按 PDF 页序</option><option value="asc">数字升序</option><option value="desc">数字降序</option></select></div>
+          <div><label for="ruleUnit">数字单位</label><select id="ruleUnit"><option value="">纯数字（50+40）</option><option value="件">件（50+40件）</option><option value="包">包（50+40包）</option></select></div>
+          <div><label for="ruleSep">连接符</label><input type="text" id="ruleSep" maxlength="3" value="+"></div>
+          <div><label for="ruleScope">自动作用范围</label><select id="ruleScope"><option value="new">仅新放入的箱唛</option><option value="all">启动时规范化全部</option></select></div>
+        </div>
+        <div class="rule-switches">
+          <label><input type="checkbox" id="ruleAuto" checked> 新增箱唛自动改名<small>在资源管理器里放入新的箱唛 PDF 后，系统读取内文并自动重命名，页面会提示。</small></label>
+        </div>
+        <div class="rule-carrier">
+          <div class="rc-head">
+            <div>
+              <label class="field-label" for="ruleCarrierAliases">快递公司别名词典（可编辑）</label>
+              <div class="rc-hint">每行一条：<code>内文写法=标准简称</code>，例如 <code>壹米滴答快运=壹米滴答</code>；只写一个名字表示它自己就是简称。系统会先按「第X包（共X包） <b>快递名</b> · 单号」定位，词典里没有的公司也会自动剥掉「快递 / 物流 / 快运 / 特惠 / TMS / EMS /（地区）」等通用词得出简称，因此<b>不需要把所有快递公司都列进来</b>。</div>
+            </div>
+            <button class="btn btn-xs btn-ghost" id="btnCarrierBuiltin" type="button">查看内置词典</button>
+          </div>
+          <textarea id="ruleCarrierAliases" rows="4" spellcheck="false" placeholder="壹米滴答快运=壹米滴答"></textarea>
+          <div class="rc-row">
+            <label for="ruleUnknown">快递识别不出来时</label>
+            <select id="ruleUnknown">
+              <option value="skip">保留原名并提示（推荐，绝不生成「未知快递」）</option>
+              <option value="placeholder">仍改名为「未知快递」（旧行为）</option>
+            </select>
+          </div>
+          <div id="carrierDiscovered" class="rc-discovered" hidden></div>
+        </div>
+        <div class="rule-note" style="margin-top:2px">记录方式：每次改名只写入单一日志文件 <code>.rename-backup/_log.json</code>，<b>不复制原文件</b>；「变更记录」页可查看识别信息与规则，并一键撤销恢复原名。</div>
+        <div class="rule-preview" id="rulePreview"></div>
+        <button class="btn btn-primary" id="btnRuleSave">保存规则并重新扫描</button>
+        <div class="rule-note">识别依据：箱唛内文「SKU货号… <b>N件</b> PC单号 第X包（共X包） <b>快递产品名</b> · 运单号」这一段，N 就是标签右下角红框里的件数；一页一个箱唛，多页用连接符拼起来。快递名靠这个固定位置截取，不再靠关键词名单。商品贴标和快递面单没有 PC 单号，会被自动跳过，不会被改名。</div>
+      </div>
+    </div>
+    <div id="ntabLog" class="ntab-pane" hidden><div id="namingLog"></div></div>
+  </div>
+  <div class="panel-foot naming-foot" id="namingFoot">
+    <span id="namingFootHint">选择要规范命名的箱唛</span>
+    <div><button class="btn btn-primary" id="btnNamingApply" disabled>应用所选改名</button></div>
+  </div>
+</div>
+
+<!-- 通用对话框 -->
+<div id="dialogMask" class="mask" hidden></div>
+<div id="dialog" class="dialog" hidden>
+  <div class="dialog-head"><h3 id="dialogTitle"></h3><button class="icon-btn" id="dialogX" data-icon="close"></button></div>
+  <div class="dialog-body" id="dialogBody"></div>
+  <div class="dialog-foot">
+    <button class="btn btn-ghost" id="dialogCancel">取消</button>
+    <button class="btn btn-primary" id="dialogOk">确定</button>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+<script src="/app.js?v=11"></script>
+<script src="/naming-ui.js?v=4"></script>
+</body>
+</html>
